@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1117">
+<title>30m 关键位 2B 扫描</title>
+<style>
+  :root{--bg:#0d1117;--card:#161b22;--line:#30363d;--tx:#e6edf3;--dim:#8b949e;
+        --up:#f85149;--dn:#3fb950;--amber:#d29922;--blue:#58a6ff}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{overflow-x:hidden}body{margin:0;background:var(--bg);color:var(--tx);
+       font:14px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+       padding-bottom:32px}
+  header{position:sticky;top:0;z-index:9;background:rgba(13,17,23,.96);
+         border-bottom:1px solid var(--line);padding:10px 12px 8px;backdrop-filter:blur(8px)}
+  h1{margin:0;font-size:15px;font-weight:700;letter-spacing:.3px}
+  h1 span{color:var(--dim);font-weight:400;font-size:12px;margin-left:6px}
+  .meta{margin-top:4px;font-size:11.5px;color:var(--dim);line-height:1.6}
+  .meta b{color:var(--tx);font-weight:600}
+  .stat{color:var(--amber)}
+  .bar{display:flex;align-items:center;gap:10px;margin-top:7px;font-size:12.5px}
+  .bar label{display:flex;align-items:center;gap:5px;color:var(--dim)}
+  input[type=checkbox]{width:16px;height:16px;accent-color:var(--blue)}
+  main{padding:10px 10px 0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;
+        margin-bottom:8px;overflow:hidden;min-width:0;max-width:100%}
+  .hd{display:flex;align-items:center;gap:6px;padding:9px 11px;min-width:0}
+  .who{min-width:0;flex:1 1 auto;overflow:hidden}
+  .nm{font-weight:700;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ct{color:var(--dim);font-size:11.5px;font-family:ui-monospace,Menlo,monospace;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dir{font-size:11.5px;padding:2px 7px;border-radius:5px;font-weight:600;white-space:nowrap;flex:0 0 auto}
+  .short{background:rgba(248,81,73,.16);color:var(--up)}
+  .long{background:rgba(63,185,80,.16);color:var(--dn)}
+  .grow{flex:1}
+  .g{width:22px;height:22px;line-height:22px;text-align:center;border-radius:6px;
+     font-size:12.5px;font-weight:800}
+  .gA{background:rgba(63,185,80,.2);color:#3fb950;border:1px solid #3fb950}
+  .gB{background:rgba(139,148,158,.16);color:#8b949e;border:1px solid #484f58}
+  .gC{background:rgba(139,148,158,.1);color:#6e7681;border:1px solid #30363d}
+  .ln{display:flex;flex-wrap:wrap;gap:0 12px;padding:0 11px 4px;font-size:12.5px;color:var(--dim)}
+  .ln span{white-space:normal}
+  .ln b{color:var(--tx);font-weight:600}
+  .ln .px{font-family:ui-monospace,Menlo,monospace;color:var(--tx)}
+  .why{padding:0 11px 9px;font-size:11.5px;color:var(--amber);line-height:1.5}
+  .why:empty{display:none}
+  .chart{display:none;padding:0 6px 8px}
+  .card.open .chart{display:block}
+  canvas{width:100%;height:190px;display:block}
+  .foot{padding:6px 12px 22px;font-size:11px;color:#6e7681;line-height:1.7}
+  .empty{text-align:center;color:var(--dim);padding:44px 20px;font-size:13.5px;line-height:1.9}
+  .empty b{color:var(--tx)}
+  .tag{font-size:10.5px;padding:1px 5px;border-radius:4px;background:rgba(210,153,34,.16);
+       color:var(--amber)}
+  .st-ok{color:var(--dn)} .st-live{color:var(--blue)} .st-bad{color:#6e7681}
+</style>
+</head>
+<body>
+<header>
+  <h1>30m 关键位 · 实体包裹 2B<span id="td"></span></h1>
+  <div class="meta" id="meta">加载中…</div>
+  <div class="bar">
+    <label><input type="checkbox" id="aonly" checked>只看 A 级</label>
+    <label><input type="checkbox" id="hidebad">隐藏已破极值</label>
+    <span class="grow"></span>
+    <span id="cnt" style="color:var(--dim);font-size:12px"></span>
+  </div>
+</header>
+<main id="list"></main>
+<div class="foot" id="foot"></div>
+<script>
+const D = /*__DATA__*/null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const dec = v => { const a = Math.abs(v); return a >= 1000 ? 1 : (a >= 100 ? 1 : (a >= 10 ? 2 : 3)); };
+const px = v => (v == null || isNaN(v)) ? "—" : Number(v).toFixed(dec(v));
+
+function render(){
+  const all = D.rows || [];
+  const aonly = $("aonly").checked, hidebad = $("hidebad").checked;
+  let rows = aonly ? all.filter(r => r.grade === "A") : all;
+  let fell = false;
+  if (aonly && rows.length === 0 && all.length){ rows = all; fell = true; }   // A 级为空时自动落到 B 级
+  if (hidebad) rows = rows.filter(r => !r.broken_after);
+  $("td").textContent = D.trade_day ? "  " + D.trade_day : "";
+  $("meta").innerHTML =
+    '交易日 <b>' + esc(D.trade_day) + '</b>（' + esc((D.window_start||"").slice(5)) + ' 夜盘起）· 更新 <b>' +
+    esc((D.generated||"").slice(5,16)) + '</b><br>扫 <b>' + D.n_prod + '</b> 品种（通 ' + D.n_ok +
+    '）· 候选 <b>' + D.n_rows + '</b> · A 级 <b>' + D.n_a + '</b><br><span class="stat">剔除 震荡/非趋势 ' +
+    D.range_dropped + ' · 十字星/小实体 ' + D.cross_dropped + '</span>';
+  $("cnt").textContent = (fell ? "A级0 · 下列为 B 级 " : "") + rows.length + " 条";
+
+  if (!rows.length){
+    $("list").innerHTML = '<div class="empty">' + (all.length
+      ? '没有 A 级信号<br>取消勾选「只看 A 级」可看 B 级' + all.length + ' 条'
+      : '<b>今天还没有</b><br>关键位 + 实体包裹 2B + 趋势极值 + 反抽45% + 位移≤7ATR<br>全过才出 A 级') + '</div>';
+    return;
+  }
+
+  $("list").innerHTML = rows.map((r, i) => {
+    const isLong = r.dir > 0;
+    const st = r.broken_after ? '<span class="st-bad">已破极值</span>'
+             : (r.forming ? '<span class="st-live">盘中</span>' : '<span class="st-ok">有效</span>');
+    const zt = r.zone_state === "关键位" ? ('×' + r.zone_touches + '次')
+             : ('<span class="tag">' + esc(r.zone_state) + '</span>');
+    const disp = r.disp_atr == null ? "—" : Number(r.disp_atr).toFixed(1) + "ATR";
+    const leg = r.leg_frac == null ? "—" : Math.round(100 * r.leg_frac) + "%";
+    return '<div class="card" data-i="' + i + '">' +
+      '<div class="hd">' +
+        '<div class="who"><div class="nm">' + esc(r.name) + '</div><div class="ct">' + esc(r.code) + '</div></div>' +
+        '<div class="dir ' + (isLong ? "long" : "short") + '">' + (isLong ? "做多" : "做空") + '</div>' +
+        '<div class="g g' + esc(r.grade) + '">' + esc(r.grade) + '</div>' +
+      '</div>' +
+      '<div class="ln">' +
+        '<span>极值 <b class="px">' + px(r.ext) + '</b></span>' +
+        '<span>关键位 <span class="px">' + px(r.zone_lo) + '–' + px(r.zone_hi) + '</span> ' + zt + '</span>' +
+        '<span>' + esc((r.bar_t || "").slice(5, 16)) + ' ' + st + '</span>' +
+      '</div>' +
+      '<div class="ln">' +
+        '<span>腿 <b>' + leg + '</b></span><span>位移 <b>' + disp + '</b></span>' +
+        '<span>实体 <b>' + Number(r.q_bc).toFixed(2) + 'ATR</b></span>' +
+        '<span>ATR ' + Number(r.atr).toFixed(2) + '</span>' +
+      '</div>' +
+      (r.why ? '<div class="why">' + esc(r.why) + '</div>' : '') +
+      '<div class="chart"><canvas></canvas></div>' +
+    '</div>';
+  }).join("");
+
+  document.querySelectorAll(".card").forEach(el => {
+    el.addEventListener("click", () => {
+      el.classList.toggle("open");
+      if (el.classList.contains("open")) draw(el.querySelector("canvas"), rows[+el.dataset.i]);
+    });
+  });
+}
+
+function draw(cv, r){
+  const bars = r.bars || [];
+  if (!bars.length) return;
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth, h = 190;
+  cv.width = w * dpr; cv.height = h * dpr;
+  const g = cv.getContext("2d");
+  g.scale(dpr, dpr);
+  g.clearRect(0, 0, w, h);
+  const padT = 14, padB = 18, padL = 4, padR = 46;
+  let hi = -1e9, lo = 1e9;
+  bars.forEach(b => { hi = Math.max(hi, b[2]); lo = Math.min(lo, b[3]); });
+  const span = hi - lo || 1;
+  const Y = v => padT + (hi - v) / span * (h - padT - padB);
+  const bw = (w - padL - padR) / bars.length;
+  const X = i => padL + (i + 0.5) * bw;
+
+  // 关键位色带
+  if (r.zone_lo != null && r.zone_hi != null){
+    g.fillStyle = "rgba(88,166,255,.10)";
+    g.fillRect(padL, Y(r.zone_hi), w - padL - padR, Math.max(1, Y(r.zone_lo) - Y(r.zone_hi)));
+  }
+  // K 线
+  bars.forEach((b, i) => {
+    const up = b[4] >= b[1];
+    g.strokeStyle = g.fillStyle = up ? "#f85149" : "#3fb950";
+    const cw = Math.max(1.2, bw * 0.62);
+    g.beginPath(); g.moveTo(X(i), Y(b[2])); g.lineTo(X(i), Y(b[3])); g.stroke();
+    const y1 = Y(Math.max(b[1], b[4])), y2 = Y(Math.min(b[1], b[4]));
+    g.fillRect(X(i) - cw / 2, y1, cw, Math.max(1, y2 - y1));
+  });
+  // 信号K
+  if (r.i_sig != null && r.i_sig >= 0 && r.i_sig < bars.length){
+    g.strokeStyle = "#58a6ff"; g.lineWidth = 1.4;
+    g.strokeRect(X(r.i_sig) - bw * 0.5, padT, bw, h - padT - padB);
+  }
+  // 极值线
+  const xe = w - padR;
+  g.strokeStyle = "#d29922"; g.setLineDash([4, 3]); g.lineWidth = 1.1;
+  g.beginPath(); g.moveTo(padL, Y(r.ext)); g.lineTo(xe, Y(r.ext)); g.stroke();
+  g.setLineDash([]);
+  g.fillStyle = "#d29922"; g.font = "10px ui-monospace,monospace"; g.textAlign = "left";
+  g.fillText(Number(r.ext).toFixed(dec(r.ext)), xe + 3, Y(r.ext) + 3);
+  // 上下沿
+  g.fillStyle = "#6e7681"; g.font = "9.5px ui-monospace,monospace";
+  g.fillText(Number(hi).toFixed(dec(hi)), xe + 3, padT + 4);
+  g.fillText(Number(lo).toFixed(dec(lo)), xe + 3, h - padB - 2);
+  // 时间轴
+  g.fillStyle = "#8b949e"; g.font = "9.5px ui-monospace,monospace"; g.textAlign = "left";
+  g.fillText(bars[0][0], padL, h - 5);
+  g.textAlign = "right";
+  g.fillText(bars[bars.length - 1][0], xe, h - 5);
+}
+
+$("aonly").addEventListener("change", render);
+$("hidebad").addEventListener("change", render);
+$("foot").innerHTML = "口径：实体包裹 2B（阴实体包前阳 / 阳实体包前阴）+ 关键位（摆动点聚区间，≥2 次触碰）" +
+  "<br>趋势极值（30 根唯一）+ 腿干净（顺势≥60%·无连续反向·净位移≥2.5ATR）+ 大级别吃掉区间≥45% + 位移≤7ATR" +
+  "<br>信号K实体≥0.35ATR 且占全幅≥30%（十字星不算 2B） · 只做提示，不下单" +
+  "<br>数据：新浪合约级 30m（5m 合成，同花顺切法 09:30/10:00/10:45/11:15/13:45/14:15/14:45/15:00）" +
+  "<br>由 GitHub Actions 每 10 分钟重建，电脑关机也照跑";
+render();
+</script>
+</body>
+</html>
