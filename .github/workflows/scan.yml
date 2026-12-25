@@ -5,7 +5,7 @@ on:
     paths-ignore:
       - index.html
   schedule:
-    - cron: "2,12,22,32,42,52 * * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 permissions:
   contents: write
