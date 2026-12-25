@@ -5,6 +5,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  pages: write
+  id-token: write
 concurrency:
   group: scan2b
   cancel-in-progress: true
@@ -24,6 +26,15 @@ jobs:
           python-version: "3.12"
       - name: deps
         run: pip install --quiet requests numpy
+      - name: enable GitHub Pages (first run only, 409 = already on)
+        run: |
+          code=$(curl -s -o /tmp/pages.json -w "%{http_code}" -X POST \
+            -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/${{ github.repository }}/pages \
+            -d '{"source":{"branch":"main","path":"/"}}')
+          echo "pages create -> $code"
+          head -c 400 /tmp/pages.json || true
       - name: scan
         run: python build.py
       - name: publish
