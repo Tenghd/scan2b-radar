@@ -1,5 +1,9 @@
 name: scan2b
 on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - index.html
   schedule:
     - cron: "2,12,22,32,42,52 * * * *"
   workflow_dispatch:
