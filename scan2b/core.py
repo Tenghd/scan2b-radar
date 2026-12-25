@@ -21,7 +21,7 @@
        ext 落在带 ± poke_atr×ATR 内 → 算「前高参考/前低参考」（如鸡蛋 09:30 顶在昨高 2928 下方 2915）。
 - 品质门槛（ATR 倍数）：被包实体 ≥ q_prev、包裹实体 ≥ q_curr、包裹余量 ≥ q_eng、
   覆盖倍数（包裹实体/被包实体）≥ q_cover。
-- 趋势极值（2026-12-23 晩 v4：只留趋势里的 2B，震荡区间不做）：
+- 趋势极值（2026-12-23 晚 v4：只留趋势里的 2B，震荡区间不做）：
   ① ext 必须是最近 swing_look=30 根的最高/最低（容差 ext_tol_atr×ATR，允许次高/次低）——
      箱体里第 N 次碰顶/碰底（前面 30 根里就有更高的顶）直接淘汰（粳米 RR 12-22 21:30 就是这种）；
   ② 从腿起点（leg_win=10 根内最低/最高）走到 ext 的这段，最大逆行回撤 ≤ leg_dd_frac=45%×腿长
@@ -42,14 +42,14 @@ P = dict(
     piv_w=5, zone_atr=0.35, zone_min_pct=0.002, min_touch=2, break_atr=0.25, poke_atr=0.5,
     fb_win=4, fb_poke_atr=2.0, ref_look=20,
     q_prev=0.15, q_curr=0.30, q_eng=0.15, q_cover=1.20,         # 包裹实体 ≥1.2 倍被包实体
-    # 2026-12-24 晩（用户：实体太小的不算 2B，顶多算十字）
+    # 2026-12-24 晚（用户：实体太小的不算 2B，顶多算十字）
     q_bc_min=0.35,        # 信号K实体 ≥0.35ATR，否则当十字星，不算 2B、直接不出行
     q_body_hl=0.30,       # 信号K实体 / 当根全幅 ≥0.30（长影线小实体 = 十字）
     eng_tol_ticks=1.0,         # 实体包裹容差：包裹K的实体边差 ≤ 1 个最小变动价位也算包住
                            #（鸡蛋 12-22 14:45 阴 O2923 比前阳收 2924 差 1 点，实体却是 1.46 倍，肉眼就是包住）
     prev_tail=4,               # 无夜盘品种（当日首根在早盘）：把上一交易日尾盘这 4 根也算进当日窗口
     piv_look=20, leg_win=10, leg_atr=1.2, leg_dir_frac=0.50, ext_tol_atr=1.0,
-    # 趋势 vs 震荡（2026-12-23 晩加，针对粳米 RR 那种箱体里第 N 次碰顶）：
+    # 趋势 vs 震荡（2026-12-23 晚加，针对粳米 RR 那种箱体里第 N 次碰顶）：
     swing_look=30,        # 极值必须是近 30 根（不是 20 根）的同向最高/最低（容差仍 ext_tol_atr×ATR）
     leg_dd_frac=0.45,     # 从腿起点走到极值的路上，最大逆行回撤 ≤ 腿长×45%（回撤太深=拉锯=震荡）
     drop_range=True,      # 震荡区间/非趋势极值：不算 2B，直接不出行（不是降级到 B）
@@ -63,7 +63,7 @@ P = dict(
     # 第二条通道（2026-12-24 七年标定，并集最好：82 笔 / 胜率 72% / 合计 +7.0R / 回撤 -5.5%）：
     # 反抽允许 2 根，但顺势要 ≥67% 且净位移 ≥3×ATR —— 大趋势里的一次回抽不算脏腿（鸡蛋 2928 那个蓝框）
     leg_alt_frac=0.67, leg_alt_run=2, disp_alt_atr=3.0,
-    # 大级别环境（2026-12-24 晩加，用户两个反例）：
+    # 大级别环境（2026-12-24 晚加，用户两个反例）：
     #   沪金 AU2702 782.5 只是下跌里的反弹顶（大级别上面还有 796.7）→ 不是趋势终点的 2B，不做；
     #   粳米 RR2702 3449~3510 整体箱体，上下边都出 2B 也不做（扫损太快）。
     macro_win=240,        # 大级别回看 240 根 30m（≈10 个交易日）
@@ -227,7 +227,7 @@ def _quality_ok(q, P=P):
 
 
 def _trend_ok(t, dirn, ext, o, h, l, c, a, P=P):
-    """趋势极值（2026-12-23 晩 v4，剔除震荡区间）：
+    """趋势极值（2026-12-23 晚 v4，剔除震荡区间）：
     1) ext 是近 swing_look=30 根的同向最高/最低（容差 ext_tol_atr×ATR，容纳次高/次低）；
        —— 箱体里第 N 次碰顶，30 根内前面就有更高的顶，直接淘汰（粳米 RR）。
     2) 从 leg 起点（leg_win=10 根内最低/最高）走到 ext 的这段路上，
@@ -294,7 +294,7 @@ def _clean_leg(t, dirn, ext, o, h, l, c, a, P=P):
     disp = abs(float(ext) - c0) / a if (a and a > 0) else 0.0
     ok_main = (frac >= P["leg_clean_frac"] and mx <= P["leg_clean_run"] and disp >= P["disp_atr"])
     ok_alt = (frac >= P["leg_alt_frac"] and mx <= P["leg_alt_run"] and disp >= P["disp_alt_atr"])
-    # 2026-12-24 晩（用户：筛选有问题，怪不得回测不佳）——
+    # 2026-12-24 晚（用户：筛选有问题，怪不得回测不佳）——
     #   位移是个「上限」不是「下限」：追了 5~8 个 ATR 才出 2B，位置已经被吃掉了。
     #   七年（bt185）：位移 3~5ATR 的 40 笔期望 +0.233；5~8ATR 的 34 笔期望 -0.063。
     #   74 笔加「≤7ATR」后 64 笔、胜率 79.7%、期望 0.246（基线 0.150）、合计 +15.7R。
@@ -305,7 +305,7 @@ def _clean_leg(t, dirn, ext, o, h, l, c, a, P=P):
 
 
 def _macro_ok(t, dirn, ext, h, l, a, P=P):
-    """大级别环境：是不是「只是反抽」？（2026-12-24 晩，按用户沪金那个反例定的）
+    """大级别环境：是不是「只是反抽」？（2026-12-24 晚，按用户沪金那个反例定的）
 
     取近 macro_win 根（≈10 个交易日）的高低区间，看极值吃掉了这个区间的多少：
       做空 —— 从区间最低往上走，走到 ext 走了 (ext-lm)/(hm-lm)；
@@ -413,7 +413,10 @@ def scan_rows(rows, start_dt, now=None, P=P, tick=0.0, stat=None):
         a_now, a1 = a30[t], a30[t - 1]
         if not (np.isfinite(a_now) and a_now > 0 and np.isfinite(a1) and a1 > 0):
             continue
-        forming = (dts[t] + _dt.timedelta(minutes=BAR_MIN)) > now
+        # 新浪 30m 的时间戳是「这根 K 的收盘时间」（14:45 表示 14:15–14:45），
+        # 所以收盘时间还没到 = 这根正在走。之前多加了 BAR_MIN，把已收盘的 K 也标成
+        # 盘中（14:10 时 13:45 那根其实早收了），导致页面上「盘中」比实际晚一根。
+        forming = dts[t] > now
         zt = snap[t]
         # 同一根 K 线、同一方向 → 只留最优先的一条（关键位 > 假突破 > 前高/前低参考）
         cands = {}
@@ -470,7 +473,7 @@ def scan_rows(rows, start_dt, now=None, P=P, tick=0.0, stat=None):
             ext, q, lo, hi, center, zid, zstate = (cd["ext"], cd["q"], cd["lo"], cd["hi"],
                                                    cd["center"], cd["zid"], cd["zone_state"])
             q_ok = _quality_ok(q, P)
-            # 2026-12-24 晩（用户原话：2B 结构实体部分都太小的都不算 2B 结构，顶多算十字）
+            # 2026-12-24 晚（用户原话：2B 结构实体部分都太小的都不算 2B 结构，顶多算十字）
             #   信号K实体 <0.35ATR，或实体只占当根全幅不到 30%（长影线小实体）= 十字星 → 不出行。
             #   七年 74 笔里信号K实体最小 0.38ATR、实体/全幅最小 0.31，这一刀不损失任何回测样本。
             #   注意：**不要**顺手把「前一根实体也要求大」——那会砍掉 33 笔、合计 R 从 +11.1 掉到 +1.1，
@@ -490,7 +493,7 @@ def scan_rows(rows, start_dt, now=None, P=P, tick=0.0, stat=None):
             clean_ok, cfrac, crun, cdisp = _clean_leg(t, dirn, ext, o, h, l, c, a_now, P)
             if grade == "A" and not clean_ok:
                 grade = "B"
-            # 2026-12-24 晩：大级别环境（极值要是 10 天这个趋势的最高/最低；窄箱不做）
+            # 2026-12-24 晚：大级别环境（极值要是 10 天这个趋势的最高/最低；窄箱不做）
             macro_ok, mwhy, mhi, mlo = _macro_ok(t, dirn, ext, h, l, a_now, P)
             if grade == "A" and not macro_ok:
                 grade = "B"
