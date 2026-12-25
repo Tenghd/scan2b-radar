@@ -7,7 +7,22 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="2B扫描">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="application-name" content="2B扫描">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>30m 关键位 2B 扫描</title>
+<script>
+/* 注册 service worker：让安卓 Chrome 能「安装」成独立 App。
+   sw 是纯直通、不做任何缓存，保证每次打开都是最新一轮扫描结果。 */
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  });
+}
+</script>
 <style>
   :root{--bg:#0d1117;--card:#161b22;--line:#30363d;--tx:#e6edf3;--dim:#8b949e;
         --up:#f85149;--dn:#3fb950;--amber:#d29922;--blue:#58a6ff}
