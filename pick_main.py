@@ -1,9 +1,14 @@
 # -*- coding: utf-8 -*-
 """自动选主力合约 → 覆写 contracts.json（换月不用手工改）。
 
-判据：拉同一品种多个候选月份合约的 30m K 线，只留「最近 7 天内还有行情」的，
-      比最近 6 根 30m 的成交量合计；只有当后一个候选明显更大（>1.2 倍）才换，
-      天然偏近月，不会被偶尔异常成交的远月带跑。
+判据（以持仓量为准，不用成交量）：
+  拉同一品种多个候选月份合约的 30m K 线，只留「最近 7 天内还有行情」的，
+  比最近 3 根 30m 的持仓量（新浪字段 p）。持仓量最大者 = 主力。
+  切换需超过当前合约 1.05 倍，避免两边差不多时来回跳。
+
+为何不用成交量：临交割月时资金先跑到次月，成交量会提前在次月放大（如 AL2703），
+但持仓量仍在近月（AL2702 31.4万 vs AL2703 23.3万）；按成交量选会提前切到次月，
+K 线连续性与天勤/同花顺看到的主力求不一致。
 
 用法：python pick_main.py            # 更新 contracts.json
      python pick_main.py --dry      # 只看不改
@@ -24,9 +29,9 @@ sys.path.insert(0, HERE)
 
 from scan2b import sina  # noqa: E402
 
-LOOKAHEAD = 8      # 从当前合约月份往后最多看几个月份
+LOOKAHEAD = 10     # 从当前合约月份往后最多看几个月份
 ACTIVE_DAYS = 7    # 最后一根 K 在近 N 天内才算还在交易
-SWITCH_RATIO = 1.2 # 后一个候选成交量超当前 1.2 倍才换
+SWITCH_RATIO = 1.05
 
 
 def load(name, default=None):
@@ -62,7 +67,7 @@ def probe(code: str):
         return None
     if not rows or len(rows) < 12:
         return None
-    tail = rows[-6:]
+    tail = rows[-3:]
     try:
         d = dt.datetime.strptime(str(tail[-1]["d"])[:19], "%Y-%m-%d %H:%M:%S")
     except Exception:  # noqa: BLE001
@@ -73,9 +78,9 @@ def probe(code: str):
     age = (dt.datetime.now() - d).days
     if age > ACTIVE_DAYS:
         return None
-    vol = sum(float(x.get("v") or 0) for x in tail)
     oi = max(float(x.get("p") or 0) for x in tail)
-    return dict(code=code, vol=vol, oi=oi, age=age, n=len(rows), last=str(tail[-1]["d"])[:16])
+    vol = sum(float(x.get("v") or 0) for x in tail)
+    return dict(code=code, oi=oi, vol=vol, age=age, n=len(rows), last=str(tail[-1]["d"])[:16])
 
 
 def pick(prod: str, cur: str):
@@ -86,13 +91,16 @@ def pick(prod: str, cur: str):
         if info:
             probes.append(info)
     if not probes:
-        return cur, "全部候选无数据，保留", []
-    best = probes[0]
-    for p in probes[1:]:
-        if p["vol"] > max(best["vol"], 0) * SWITCH_RATIO:
-            best = p
-    why = "%s vol=%.0f (候选 %s)" % (best["code"], best["vol"],
-                                     ",".join("%s:%.0f" % (x["code"], x["vol"]) for x in probes))
+        return cur, "全部候选无数据，保留", ""
+    if max(p["oi"] for p in probes) <= 0:
+        key = lambda p: p["vol"]
+    else:
+        key = lambda p: p["oi"]
+    best = max(probes, key=key)
+    curp = next((p for p in probes if p["code"] == cur), None)
+    if curp is not None and best["code"] != cur and key(best) <= key(curp) * SWITCH_RATIO:
+        best = curp          # 优势不明显，不切
+    why = "%s oi=%.0f vol=%.0f" % (best["code"], best["oi"], best["vol"])
     return best["code"], "", why
 
 
@@ -124,6 +132,8 @@ def main():
             if code != contracts[prod]:
                 changed.append((prod, contracts[prod], code))
                 print("  换月 %-3s %s → %s   %s" % (prod, contracts[prod], code, why))
+            elif args.dry:
+                print("  保持 %-3s %s   %s" % (prod, code, why))
             if note:
                 bad.append(prod)
                 print("  ! %-3s %s" % (prod, note))
