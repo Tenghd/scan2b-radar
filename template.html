@@ -87,7 +87,6 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   <div class="meta" id="meta">加载中…</div>
   <div class="bar">
     <label><input type="checkbox" id="aonly" checked>只看 A 级</label>
-    <label><input type="checkbox" id="hidebad">隐藏已破极值</label>
     <label><input type="checkbox" id="showhide">显示已屏蔽</label>
     <span class="grow"></span>
     <span id="cnt" style="color:var(--dim);font-size:12px"></span>
@@ -120,13 +119,15 @@ function render(){
   const all = D.rows || [];
   const hide = loadHide();
   const hid = new Set(hide);
-  const aonly = $("aonly").checked, hidebad = $("hidebad").checked, showhide = $("showhide").checked;
+  const aonly = $("aonly").checked, showhide = $("showhide").checked;
   let base = aonly ? all.filter(r => r.grade === "A") : all;
   let fell = false;
   if (aonly && base.length === 0 && all.length){ base = all; fell = true; }   // A 级为空时自动落到 B 级
   const nHid = base.filter(r => hid.has(keyOf(r))).length;
   let rows = showhide ? base.slice() : base.filter(r => !hid.has(keyOf(r)));
-  if (hidebad) rows = rows.filter(r => !r.broken_after);
+  // 已破极值的一律不显示（手机上翻不动，也没意义了），只报个数
+  const nBad = rows.filter(r => r.broken_after).length;
+  rows = rows.filter(r => !r.broken_after);
   $("td").textContent = D.trade_day ? "  " + D.trade_day : "";
   $("meta").innerHTML =
     '交易日 <b>' + esc(D.trade_day) + '</b>（' + esc((D.window_start||"").slice(5)) + ' 夜盘起）· 更新 <b>' +
@@ -136,12 +137,14 @@ function render(){
     '）· 候选 <b>' + D.n_rows + '</b> · A 级 <b>' + D.n_a + '</b><br><span class="stat">剔除 震荡/非趋势 ' +
     D.range_dropped + ' · 十字星/小实体 ' + D.cross_dropped + '</span>';
   $("cnt").innerHTML = (fell ? "A级0 · 下列为 B 级 " : "") + rows.length + " 条" +
+    (nBad ? ' · <span style="color:#6e7681">破极值已藏 ' + nBad + '</span>' : "") +
     (nHid ? ' · <span class="clr" id="clr">已屏蔽 ' + nHid + ' 清除</span>' : "");
 
   if (!rows.length){
     $("list").innerHTML = '<div class="empty">' + (all.length
-      ? (nHid ? '当前筛选下没剩下信号<br>不过你屏蔽了 ' + nHid + ' 条，勾「显示已屏蔽」可恢复'
-              : '没有 A 级信号<br>取消勾选「只看 A 级」可看 B 级' + all.length + ' 条')
+      ? (nBad ? '剩下的 ' + nBad + ' 条都破了极值，已自动隐藏<br>等新的 2B 出来再看'
+              : (nHid ? '当前筛选下没剩下信号<br>不过你屏蔽了 ' + nHid + ' 条，勾「显示已屏蔽」可恢复'
+                      : '没有 A 级信号<br>取消勾选「只看 A 级」可看 B 级' + all.length + ' 条'))
       : '<b>今天还没有</b><br>关键位 + 实体包裹 2B + 趋势极值 + 反抽45% + 位移≤7ATR<br>全过才出 A 级') + '</div>';
   } else {
     $("list").innerHTML = rows.map((r, i) => {
@@ -246,7 +249,6 @@ function draw(cv, r){
 }
 
 $("aonly").addEventListener("change", render);
-$("hidebad").addEventListener("change", render);
 $("showhide").addEventListener("change", render);
 $("foot").innerHTML = "口径：实体包裹 2B（阴实体包前阳 / 阳实体包前阴）+ 关键位（摆动点聚区间，≥2 次触碰）" +
   "<br>趋势极值（30 根唯一）+ 腿干净（顺势≥60%·无连续反向·净位移≥2.5ATR）+ 大级别吃掉区间≥45% + 位移≤7ATR" +
