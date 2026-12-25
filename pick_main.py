@@ -2,9 +2,12 @@
 """自动选主力合约 → 覆写 contracts.json（换月不用手工改）。
 
 判据（以持仓量为准，不用成交量）：
-  拉同一品种多个候选月份合约的 30m K 线，只留「最近 7 天内还有行情」的，
-  比最近 3 根 30m 的持仓量（新浪字段 p）。持仓量最大者 = 主力。
+  拉同一品种多个候选月份合约的「日线」，只留「最近 7 天内还有行情」的，
+  比最近 3 根日线的持仓量（新浪字段 p）。持仓量最大者 = 主力。
   切换需超过当前合约 1.05 倍，避免两边差不多时来回跳。
+
+为何不用 30m：30m 是 5 分钟合成的，p 字段不可靠；冷门合约 30m 还会因没成交
+留缺口，把「数据稀疏」误判成「已停交易」，导致拿次月合约顶上（BC 曾被误切）。
 
 为何不用成交量：临交割月时资金先跑到次月，成交量会提前在次月放大（如 AL2703），
 但持仓量仍在近月（AL2702 31.4万 vs AL2703 23.3万）；按成交量选会提前切到次月，
@@ -61,20 +64,24 @@ def candidates(prod: str, cur: str):
 
 
 def probe(code: str):
+    # 用日线判断主力。30m 是 5 分钟合成的，p 字段不可靠；冷门合约 30m 还会
+    # 因为没成交留下缺口，把「数据稀疏」误判成「已停交易」而盲目换月。
     try:
-        rows = sina.fetch_kline(code, "30")
+        rows = sina.fetch_kline(code, "day")
     except Exception:  # noqa: BLE001
         return None
-    if not rows or len(rows) < 12:
+    if not rows or len(rows) < 3:
         return None
     tail = rows[-3:]
-    try:
-        d = dt.datetime.strptime(str(tail[-1]["d"])[:19], "%Y-%m-%d %H:%M:%S")
-    except Exception:  # noqa: BLE001
+    d = None
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
         try:
-            d = dt.datetime.strptime(str(tail[-1]["d"])[:16], "%Y-%m-%d %H:%M")
+            d = dt.datetime.strptime(str(tail[-1]["d"])[:19], fmt)
+            break
         except Exception:  # noqa: BLE001
-            return None
+            continue
+    if d is None:
+        return None
     age = (dt.datetime.now() - d).days
     if age > ACTIVE_DAYS:
         return None
