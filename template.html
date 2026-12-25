@@ -130,7 +130,9 @@ function render(){
   $("td").textContent = D.trade_day ? "  " + D.trade_day : "";
   $("meta").innerHTML =
     '交易日 <b>' + esc(D.trade_day) + '</b>（' + esc((D.window_start||"").slice(5)) + ' 夜盘起）· 更新 <b>' +
-    esc((D.generated||"").slice(5,16)) + '</b><br>扫 <b>' + D.n_prod + '</b> 品种（通 ' + D.n_ok +
+    esc((D.generated||"").slice(5,16)) + '</b><br>' +
+    (D.k_last ? 'K线截止 <b>' + esc(D.k_last.slice(5,16)) + '</b>' + (D.k_last_forming ? '（正在走）' : '') + ' · ' : '') +
+    '扫 <b>' + D.n_prod + '</b> 品种（通 ' + D.n_ok +
     '）· 候选 <b>' + D.n_rows + '</b> · A 级 <b>' + D.n_a + '</b><br><span class="stat">剔除 震荡/非趋势 ' +
     D.range_dropped + ' · 十字星/小实体 ' + D.cross_dropped + '</span>';
   $("cnt").innerHTML = (fell ? "A级0 · 下列为 B 级 " : "") + rows.length + " 条" +
