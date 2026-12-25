@@ -1,0 +1,35 @@
+name: pick-main
+on:
+  schedule:
+    - cron: "30 0,12 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: pickmain
+  cancel-in-progress: false
+env:
+  TZ: Asia/Shanghai
+  PYTHONIOENCODING: utf-8
+jobs:
+  pick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet requests numpy
+      - name: pick main contracts
+        run: python pick_main.py
+      - name: commit
+        run: |
+          git config user.name "scan2b-bot"
+          git config user.email "scan2b-bot@users.noreply.github.com"
+          git add -f contracts.json
+          git commit -m "auto: 主力合约换月 [skip ci]" --quiet || { echo "no change"; exit 0; }
+          git pull --rebase --autostash origin main || true
+          git push origin HEAD:main
