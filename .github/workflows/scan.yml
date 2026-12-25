@@ -1,0 +1,35 @@
+name: scan2b
+on:
+  schedule:
+    - cron: "2,12,22,32,42,52 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: scan2b
+  cancel-in-progress: true
+env:
+  TZ: Asia/Shanghai
+  PYTHONIOENCODING: utf-8
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet requests numpy
+      - name: scan
+        run: python build.py
+      - name: commit
+        run: |
+          if [ ! -f index.html ]; then echo "index.html 没生成"; exit 1; fi
+          git config user.name  "scan2b-bot"
+          git config user.email "scan2b-bot@users.noreply.github.com"
+          git add index.html
+          git commit --amend --no-edit -m "scan2b auto-update [skip ci]" -q || true
+          git push --force origin HEAD:main
