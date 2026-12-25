@@ -132,10 +132,27 @@ def main():
         r["bars"] = [[x["d"][5:16], x["o"], x["h"], x["l"], x["c"]] for x in rows[a:i + 1]]
         r["i_sig"] = i - a
 
+    # 数据截止到哪根 30m K（取所有品种最后一根的众数，避免个别冷门品种带偏）
+    # 页面顶部显示这个，用户可以直接和看盘软件对齐，不用猜「是不是滞后了」
+    from collections import Counter
+    kl_cnt = Counter()
+    for _p, _rows in results.items():
+        if _rows:
+            kl_cnt[_rows[-1]["d"]] += 1
+    k_last = kl_cnt.most_common(1)[0][0] if kl_cnt else ""
+    k_last_forming = False
+    if k_last:
+        try:
+            k_last_forming = dt.datetime.strptime(k_last, "%Y-%m-%d %H:%M:%S") > dt.datetime.now()
+        except ValueError:
+            pass
+
     payload = {
         "trade_day": (start + dt.timedelta(days=1) if start.hour >= 20 else start).strftime("%Y-%m-%d"),
         "window_start": start.strftime("%Y-%m-%d %H:%M"),
         "generated": dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "k_last": k_last,
+        "k_last_forming": k_last_forming,
         "n_prod": len(items),
         "n_ok": len(results),
         "n_rows": len(rows_out),
