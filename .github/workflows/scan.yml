@@ -1,0 +1,57 @@
+name: scan2b
+on:
+  schedule:
+    - cron: "2,12,22,32,42,52 * * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "跳过 K 收盘门禁，立刻构建"
+        required: false
+        default: "false"
+permissions:
+  contents: write
+concurrency:
+  group: scan2b
+  cancel-in-progress: false
+env:
+  TZ: Asia/Shanghai
+  PYTHONIOENCODING: utf-8
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: gate（只在 30m K 收盘后 90 秒内构建）
+        id: gate
+        run: |
+          if [ "${{ github.event.inputs.force }}" = "true" ]; then
+            echo "手动强制构建"
+            echo "go=true" >> $GITHUB_OUTPUT
+          else
+            python3 gate.py | tee gate.txt
+            grep '^go=' gate.txt >> $GITHUB_OUTPUT
+          fi
+      - uses: actions/setup-python@v5
+        if: steps.gate.outputs.go == 'true'
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: deps
+        if: steps.gate.outputs.go == 'true'
+        run: pip install --quiet --disable-pip-version-check -r requirements.txt
+      - name: scan
+        if: steps.gate.outputs.go == 'true'
+        run: python build.py
+      - name: commit
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          if [ ! -f index.html ]; then echo "index.html 没生成"; exit 1; fi
+          if [ ! -f data.json ]; then echo "data.json 没生成"; exit 1; fi
+          git config user.name  "scan2b-bot"
+          git config user.email "scan2b-bot@users.noreply.github.com"
+          git add index.html data.json
+          git commit --amend --no-edit -m "scan2b auto-update [skip ci]" -q || true
+          git push --force origin HEAD:main
